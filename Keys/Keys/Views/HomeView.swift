@@ -18,7 +18,6 @@ struct HomeView: View {
 
     @State private var showingExportSheet = false
     @State private var showingDeleteConfirmation = false
-    @State private var showingDatabaseMenu = false
     @State private var exportedFileURL: URL?
 
     var body: some View {
@@ -32,6 +31,18 @@ struct HomeView: View {
             }
             .background(Theme.background)
             .navigationTitle("Home")
+            .navigationDestination(for: ActionItem.self) { item in
+                ActionItemDetailView(actionItem: item)
+            }
+            .navigationDestination(for: Escalation.self) { escalation in
+                EscalationDetailView(escalation: escalation)
+            }
+            .navigationDestination(for: CadenceCall.self) { call in
+                CadenceCallDetailView(cadenceCall: call)
+            }
+            .navigationDestination(for: Process.self) { process in
+                ProcessDetailView(process: process)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -84,7 +95,10 @@ struct HomeView: View {
             } else {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     ForEach(highPriorityItems.prefix(6)) { item in
-                        ActionItemCard(item: item)
+                        NavigationLink(value: item) {
+                            ActionItemCard(item: item)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -109,33 +123,42 @@ struct HomeView: View {
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(recentEscalations.prefix(3)) { escalation in
-                        RecentUpdateRow(
-                            icon: "exclamationmark.triangle.fill",
-                            title: "Escalation: \(escalation.clientName)",
-                            subtitle: "\(escalation.associate?.fullName ?? "Unassigned") — \(escalation.status)",
-                            date: escalation.updatedAt,
-                            color: Theme.statusColor(escalation.status)
-                        )
+                        NavigationLink(value: escalation) {
+                            RecentUpdateRow(
+                                icon: "exclamationmark.triangle.fill",
+                                title: "Escalation: \(escalation.clientName)",
+                                subtitle: "\(escalation.associate?.fullName ?? "Unassigned") — \(escalation.status)",
+                                date: escalation.updatedAt,
+                                color: Theme.statusColor(escalation.status)
+                            )
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     ForEach(recentCadenceCalls.prefix(3)) { call in
-                        RecentUpdateRow(
-                            icon: "phone.fill",
-                            title: "Cadence Call: \(call.associate?.fullName ?? "Unknown")",
-                            subtitle: call.notes.isEmpty ? "No notes" : String(call.notes.prefix(60)),
-                            date: call.updatedAt,
-                            color: Theme.primary
-                        )
+                        NavigationLink(value: call) {
+                            RecentUpdateRow(
+                                icon: "phone.fill",
+                                title: "Cadence Call: \(call.associate?.fullName ?? "Unknown")",
+                                subtitle: call.notes.isEmpty ? "No notes" : String(call.notes.prefix(60)),
+                                date: call.updatedAt,
+                                color: Theme.primary
+                            )
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     ForEach(recentProcesses.prefix(3)) { process in
-                        RecentUpdateRow(
-                            icon: "gearshape.fill",
-                            title: "Process: \(process.name)",
-                            subtitle: process.status,
-                            date: process.updatedAt,
-                            color: Theme.statusColor(process.status)
-                        )
+                        NavigationLink(value: process) {
+                            RecentUpdateRow(
+                                icon: "gearshape.fill",
+                                title: "Process: \(process.name)",
+                                subtitle: process.status,
+                                date: process.updatedAt,
+                                color: Theme.statusColor(process.status)
+                            )
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }

@@ -5,8 +5,8 @@ struct EscalationDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Bindable var escalation: Escalation
     @Query(sort: \Associate.lastName) private var associates: [Associate]
-    @State private var previousStatus: String = ""
-    @State private var previousNotes: String = ""
+    @State private var snapshotStatus: String = ""
+    @State private var snapshotNotes: String = ""
 
     var body: some View {
         Form {
@@ -105,18 +105,14 @@ struct EscalationDetailView: View {
         }
         .navigationTitle(escalation.clientName)
         .onAppear {
-            previousStatus = escalation.status
-            previousNotes = escalation.notes
+            snapshotStatus = escalation.status
+            snapshotNotes = escalation.notes
+        }
+        .onDisappear {
+            recordNotesChangeIfNeeded()
         }
         .onChange(of: escalation.status) { oldValue, newValue in
             guard oldValue != newValue else { return }
-            let entry = EscalationHistoryEntry(
-                escalation: escalation,
-                field: "Status",
-                oldValue: oldValue,
-                newValue: newValue
-            )
-            modelContext.insert(entry)
             escalation.updatedAt = Date()
 
             if newValue == "Resolved" || newValue == "Closed" {
@@ -124,23 +120,34 @@ struct EscalationDetailView: View {
             } else {
                 escalation.resolvedAt = nil
             }
-        }
-        .onChange(of: escalation.notes) { oldValue, newValue in
-            guard oldValue != newValue else { return }
-            let oldSummary = oldValue.isEmpty ? "(empty)" : String(oldValue.prefix(50))
-            let newSummary = newValue.isEmpty ? "(empty)" : String(newValue.prefix(50))
+
             let entry = EscalationHistoryEntry(
                 escalation: escalation,
-                field: "Notes",
-                oldValue: oldSummary,
-                newValue: newSummary
+                field: "Status",
+                oldValue: snapshotStatus,
+                newValue: newValue
             )
             modelContext.insert(entry)
-            escalation.updatedAt = Date()
+            snapshotStatus = newValue
         }
+        .onChange(of: escalation.notes) { _, _ in escalation.updatedAt = Date() }
         .onChange(of: escalation.clientName) { _, _ in escalation.updatedAt = Date() }
         .onChange(of: escalation.priority) { _, _ in escalation.updatedAt = Date() }
         .onChange(of: escalation.fault) { _, _ in escalation.updatedAt = Date() }
         .onChange(of: escalation.resolution) { _, _ in escalation.updatedAt = Date() }
+    }
+
+    private func recordNotesChangeIfNeeded() {
+        guard escalation.notes != snapshotNotes else { return }
+        let oldSummary = snapshotNotes.isEmpty ? "(empty)" : String(snapshotNotes.prefix(50))
+        let newSummary = escalation.notes.isEmpty ? "(empty)" : String(escalation.notes.prefix(50))
+        let entry = EscalationHistoryEntry(
+            escalation: escalation,
+            field: "Notes",
+            oldValue: oldSummary,
+            newValue: newSummary
+        )
+        modelContext.insert(entry)
+        snapshotNotes = escalation.notes
     }
 }

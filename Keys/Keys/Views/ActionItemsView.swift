@@ -8,6 +8,8 @@ struct ActionItemsView: View {
     @State private var sortBy: SortOption = .date
     @State private var filterStatus: String = "All"
     @State private var filterPriority: String = "All"
+    @State private var quickEntryText: String = ""
+    @FocusState private var quickEntryFocused: Bool
 
     enum SortOption: String, CaseIterable {
         case date = "Date"
@@ -27,7 +29,7 @@ struct ActionItemsView: View {
 
         switch sortBy {
         case .date:
-            break // already sorted by date from query
+            break
         case .priority:
             let order = ["High": 0, "Medium": 1, "Low": 2]
             result.sort { (order[$0.priority] ?? 3) < (order[$1.priority] ?? 3) }
@@ -49,23 +51,41 @@ struct ActionItemsView: View {
                 List {
                     ForEach(filteredAndSorted) { item in
                         NavigationLink(value: item) {
-                            ActionItemRow(item: item)
+                            ActionItemRow(item: item, onToggleComplete: {
+                                toggleCompletion(item)
+                            })
                         }
                     }
                     .onDelete(perform: deleteItems)
+
+                    Section {
+                        HStack(spacing: 12) {
+                            Image(systemName: "plus.circle.fill")
+                                .foregroundStyle(Theme.primary)
+                                .font(.title3)
+
+                            TextField("Add new action item...", text: $quickEntryText)
+                                .focused($quickEntryFocused)
+                                .onSubmit {
+                                    submitQuickEntry()
+                                }
+                                .submitLabel(.done)
+                        }
+                        .padding(.vertical, 4)
+                    }
                 }
                 .overlay {
-                    if actionItems.isEmpty {
+                    if actionItems.isEmpty && !quickEntryFocused {
                         ContentUnavailableView {
                             Label("No Action Items", systemImage: "checklist")
                         } description: {
                             Text("Add your first action item to start tracking tasks.")
                         } actions: {
-                            Button("Add Action Item") { showingAddSheet = true }
+                            Button("Add Action Item") { quickEntryFocused = true }
                                 .buttonStyle(.borderedProminent)
                                 .tint(Theme.primary)
                         }
-                    } else if filteredAndSorted.isEmpty {
+                    } else if filteredAndSorted.isEmpty && !actionItems.isEmpty {
                         ContentUnavailableView {
                             Label("No Results", systemImage: "line.3.horizontal.decrease.circle")
                         } description: {
@@ -139,13 +159,36 @@ struct ActionItemsView: View {
             modelContext.delete(filteredAndSorted[index])
         }
     }
+
+    private func toggleCompletion(_ item: ActionItem) {
+        item.status = item.status == "Completed" ? "Open" : "Completed"
+        item.updatedAt = Date()
+    }
+
+    private func submitQuickEntry() {
+        let trimmed = quickEntryText.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        let item = ActionItem(descriptionText: trimmed, priority: "Medium")
+        modelContext.insert(item)
+        quickEntryText = ""
+    }
 }
 
 struct ActionItemRow: View {
     let item: ActionItem
+    var onToggleComplete: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
+            Button {
+                onToggleComplete()
+            } label: {
+                Image(systemName: item.status == "Completed" ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(item.status == "Completed" ? .green : .secondary)
+                    .font(.title3)
+            }
+            .buttonStyle(.plain)
+
             Circle()
                 .fill(Theme.priorityColor(item.priority))
                 .frame(width: 10, height: 10)
@@ -154,6 +197,8 @@ struct ActionItemRow: View {
                 Text(item.descriptionText)
                     .font(.body)
                     .lineLimit(2)
+                    .strikethrough(item.status == "Completed", color: .secondary)
+                    .foregroundStyle(item.status == "Completed" ? .secondary : .primary)
                 Text(item.createdAt.formatted(date: .abbreviated, time: .omitted))
                     .font(.caption)
                     .foregroundStyle(.tertiary)
